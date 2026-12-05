@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#094038">
+  <title>Haviko</title>
+  <link rel="stylesheet" href="/haviko-app.css?v=1">
+</head>
+<body>
+  <script>
+    (() => {
+      const route = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.replace(`/?__route=${encodeURIComponent(route)}`);
+    })();
+  </script>
+</body>
+</html>
