@@ -96,7 +96,11 @@ async function parse(response) {
   const text = await response.text();
   let value = null;
   if (text) { try { value = JSON.parse(text); } catch { value = text; } }
-  if (!response.ok) throw new Error(value?.message || value?.msg || value?.error_description || `Anfrage fehlgeschlagen (${response.status})`);
+  if (!response.ok) {
+    const failure = new Error(value?.message || value?.msg || value?.error_description || `Anfrage fehlgeschlagen (${response.status})`);
+    failure.details = typeof value?.details === "string" ? value.details : "";
+    throw failure;
+  }
   return value;
 }
 async function anonymous() {
@@ -122,10 +126,12 @@ const R = (name, extra = {}) => rpc(name, { p_restaurant_id: S.rid, ...extra });
 
 function friendly(error) {
   const m = String(error?.message || error);
+  if (m.includes("approval_required") && String(error?.details || "").includes("second_factor")) return "Für dieses Konto ist eine zusätzliche Bestätigung aktiv. Melde dich auf login.haviko.de an und bestätige dort mit Code, Authenticator oder in der Haviko-App.";
   const map = {
     not_authorized: "Dafür fehlt die Berechtigung.", invalid_transition: "Der Status hat sich geändert. Bitte aktualisieren.",
     order_changed: "Die Bestellung wurde inzwischen geändert.", stripe_required: "Für Lieferung wird die Online-Zahlung (Stripe) benötigt.",
     delivery_area_required: "Bitte Standort und mindestens eine Entfernungsstufe angeben.", invalid_delivery_tiers: "Die Entfernungsstufen sind ungültig (aufsteigend, höchstens 50 km, höchstens 8 Stufen).",
+    approval_required: "Dieses Konto ist auf einem anderen Gerät angemeldet. Melde dich zuerst auf login.haviko.de an und bestätige den Wechsel in der Haviko-App.",
     invalid_configuration: "Die Eingaben sind ungültig.", Access: "Dafür fehlt die Berechtigung."
   };
   for (const key of Object.keys(map)) if (m.includes(key)) return map[key];
@@ -161,6 +167,7 @@ async function start() {
   $("sidebar-user-name").textContent = S.name || "Dein Restaurant";
   $("sidebar-user-role").textContent = "Restaurantleitung";
   buildNav(); await navigate(location.hash.slice(1) || "overview", false);
+  welcome();
   clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden && !$("modal").open && ["overview", "orders"].includes(S.route)) load(false); }, 15000);
 }
 
@@ -238,11 +245,18 @@ function drawOverview() {
   if (!S.cfg.menu_published) todos.push(["menu", "menucard", "Speisekarte nicht veröffentlicht", "In Haviko Business veröffentlichen", "red"]);
   if (d.pending) todos.push(["orders", "bell", `${d.pending} Bestellung${d.pending === 1 ? "" : "en"} warten auf Annahme`, "Jetzt annehmen oder ablehnen", "green"]);
   const quick = [["orders", "tray", "Bestellungen"], ["menu", "menucard", "Speisekarte"], ["delivery", "bike", "Lieferung"], ["campaigns", "megaphone", "Kampagnen"], ["performance", "chart", "Auswertung"], ["settings", "gear", "Einstellungen"]];
+  const important = todos.map(([r, ic, t, x, tone]) => ({ route: r, icon: ic === "power" ? "gear" : ic, title: t, text: x, tone: tone === "green" ? "green" : tone }));
+  const acts = [];
+  if (d.pending) acts.push(["orders", "bell", `${d.pending} neue Bestellung${d.pending === 1 ? "" : "en"}`, "Jetzt annehmen", "green"]);
+  if (d.active) acts.push(["orders", "tray", `${d.active} offene Bestellungen`, `${S.stats?.deliveries ?? 0} Lieferungen heute`, ""]);
+  if (S.stats?.rating) acts.push(["performance", "star", `Bewertung ${String(S.stats.rating).replace(".", ",")}`, "Letzte 30 Tage", ""]);
   $("view").innerHTML = `
   <section class="bz-hero">
     <div class="bz-hero-top"><span class="bz-avatar">${esc(initials || "H")}</span>
       <div class="bz-hero-title"><div class="bz-name"><strong>${esc(S.name || "Dein Restaurant")}</strong>${st.rating ? `<span class="bz-rating">${icon("star")}${String(st.rating).replace(".", ",")}</span>` : ""}</div>
-      <span class="bz-status ${S.cfg.enabled ? "open" : ""}"><i></i>${S.cfg.enabled ? "Direktbestellung aktiv" : "Direktbestellung aus"}</span></div></div>
+      <span class="bz-status ${S.cfg.enabled ? "open" : ""}"><i></i>${S.cfg.enabled ? "Direktbestellung aktiv" : "Direktbestellung aus"}</span></div>
+      <button class="bz-hround" type="button" data-route="orders" aria-label="Bestellungen">${icon("bell")}</button>
+      <button class="bz-hround" type="button" data-route="campaigns" aria-label="Neue Kampagne">${icon("plus")}</button></div>
     <div class="bz-kpis">
       ${kpi("performance", "Umsatz heute", Number(st.revenue ?? d.today_order_value ?? 0), "eur", "", true)}
       ${kpi("orders", "Bestellungen", Number(st.orders ?? d.today_count ?? 0), "n", `${st.deliveries ?? 0} Lieferungen`)}
@@ -251,11 +265,19 @@ function drawOverview() {
       ${kpi("performance", "Trinkgeld Kuriere", Number(st.tips_cents || 0) / 100, "eur", "")}
     </div>
     ${chart(days)}
+    <div class="bz-hero-actions">
+      <button class="bz-glass" type="button" data-route="performance">${icon("calendar")}7 Tage</button>
+      <button class="bz-glass" type="button" data-route="campaigns">${icon("megaphone")}Kampagnen</button>
+    </div>
   </section>
-  ${todos.length ? `<h3 class="dk-h">Wichtig</h3><div class="dk-todos">${todos.map(([r, ic, t, s, tone]) => `<button class="bz-act ${tone}" type="button" data-route="${r}"><span class="ic">${icon(ic === "power" ? "gear" : ic)}</span><span class="tx"><b>${esc(t)}</b><small>${esc(s)}</small></span>${icon("chev", "chev")}</button>`).join("")}</div>` : ""}
-  <h3 class="dk-h">Schnellzugriff</h3>
-  <div class="dk-quick">${quick.map(([r, ic, t]) => `<button class="dk-tile" type="button" data-route="${r}">${icon(ic)}<span>${t}</span></button>`).join("")}</div>
-  <h3 class="dk-h">Neueste Bestellungen</h3>${ordersTable(S.orders.slice(0, 5), true)}
+  <section class="bz-sheet">
+    ${important.length ? `<div class="bz-card bz-important"><h3>Jetzt wichtig</h3>${important.map((i) => `<button class="bz-imp" type="button" data-route="${i.route}"><span class="ic ${i.tone}">${icon(i.icon)}</span><span class="tx"><b>${esc(i.title)}</b><small>${esc(i.text)}</small></span>${icon("chev", "chev")}</button>`).join("")}</div>` : ""}
+    <h2 class="bz-hello"><span>Hallo!</span> Deine Aktivitäten</h2>
+    <div class="bz-acts">${acts.map(([r, ic, t, x, tone]) => `<button class="bz-act ${tone}" type="button" data-route="${r}"><span class="ic">${icon(ic)}</span><span class="tx"><b>${esc(t)}</b><small>${esc(x)}</small></span>${icon("chev", "chev")}</button>`).join("") || `<div class="bz-card bz-empty"><b>Ruhiger Moment</b><small>Neue Bestellungen erscheinen hier automatisch.</small></div>`}</div>
+    <h2 class="bz-sub">Schnellzugriff</h2>
+    <div class="bz-quick">${quick.map(([r, ic, t]) => `<button type="button" data-route="${r}"><span class="ic">${icon(ic)}</span>${t}</button>`).join("")}</div>
+    <h2 class="bz-sub">Neueste Bestellungen</h2>${ordersTable(S.orders.slice(0, 5), true)}
+  </section>
   `;
   countUp();
 }
@@ -452,6 +474,18 @@ async function drawSettings() {
       toast("Gespeichert", "Einstellungen aktualisiert."); await drawSettings();
     } catch (e) { toast("Nicht gespeichert", friendly(e)); }
   };
+}
+
+function welcome() {
+  let seen = false; try { seen = localStorage.getItem("haviko-direkt-welcomed"); } catch {}
+  if (seen) return;
+  openModal("Willkommen bei Haviko Direkt", `
+    <p class="dk-sub" style="font-size:14px">Hier verwaltest du Bestellungen, die Gäste direkt bei dir aufgeben, ohne Plattform dazwischen und ohne Provision auf deine eigenen Gäste.</p>
+    <div class="dk-card dk-pad"><h3>Haviko Business</h3><p class="dk-sub">Dein Restaurant im Alltag: Tische, Kasse, Reservierungen, Team und Schichten.</p></div>
+    <div class="dk-card dk-pad"><h3>Haviko Direkt</h3><p class="dk-sub">Dein Online-Bestellsystem: Bestellungen annehmen, Speisekarte für Gäste, Lieferung, Kampagnen und Auswertung.</p></div>
+    <p class="dk-sub">Beides läuft mit demselben Konto und denselben Daten. Änderungen siehst du sofort in der Haviko-App.</p>`,
+    `<button class="primary" id="wl-go" type="button">Los geht's</button>`);
+  $("wl-go").onclick = () => { try { localStorage.setItem("haviko-direkt-welcomed", "1"); } catch {} $("modal").close(); };
 }
 
 /* ---------- Dialog und Ereignisse ---------- */
