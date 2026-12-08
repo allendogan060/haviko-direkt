@@ -77,12 +77,25 @@ function loadStored() {
   S.rid = readCookie(C_REST) || localStorage.getItem(K_REST);
   S.name = localStorage.getItem(K_NAME) || "";
 }
+// Sitzungsdienst auf id.haviko.de (08.12.2026): erneuert serverseitig und hält den Refresh-Token in einem Cookie, das
+// Skripte nicht lesen können (HttpOnly). Einfache Anfrage (text/plain), also ohne CORS-Vorabfrage.
+// null = nicht erreichbar oder lokal; dann gilt der bisherige Weg.
+const SESSION_API_ON = location.protocol === "https:" && location.hostname.endsWith(".haviko.de");
+async function sessionApi(action, body = {}, keepalive = false) {
+  if (!SESSION_API_ON) return null;
+  try {
+    const r = await fetch(`https://id.haviko.de/session/${action}`, { method: "POST", credentials: "include", keepalive, headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ kind: "web", ...body }) });
+    const v = await r.json().catch(() => null);
+    return v ? { status: r.status, v } : null;
+  } catch { return null; }
+}
 function saveSession(session) {
   S.session = session;
   localStorage.setItem(K_SESSION, JSON.stringify(session));
   const shared = { access_token: session.access_token, refresh_token: session.refresh_token, expires_at: session.expires_at, expires_in: session.expires_in, token_type: session.token_type };
   if (location.hostname.endsWith("haviko.de")) {
     document.cookie = `${C_SESSION}=${encodeURIComponent(JSON.stringify(shared))}; Max-Age=2592000; Path=/; Domain=.haviko.de; Secure; SameSite=Lax`;
+    if (shared.access_token && shared.refresh_token) sessionApi("set", { access_token: shared.access_token, refresh_token: shared.refresh_token, expires_at: shared.expires_at }, true);
   }
 }
 function clearAll() {
@@ -113,6 +126,14 @@ async function refresh(token) {
 }
 async function ensureSession(allowAnonymous = false) {
   if (S.session?.access_token && Number(S.session.expires_at || 0) > Math.floor(Date.now() / 1000) + 60) return S.session;
+  // Erst der Sitzungsdienst (nimmt immer den neuesten Stand aus den Cookies), sonst wie bisher selbst erneuern
+  const api = await sessionApi("token");
+  if (api?.status === 200 && api.v?.access_token) {
+    let c = null; try { c = JSON.parse(readCookie(C_SESSION) || "null"); } catch { c = null; }
+    S.session = c && c.access_token === api.v.access_token ? c : { ...(S.session || {}), access_token: api.v.access_token, expires_at: api.v.expires_at, token_type: "bearer" };
+    localStorage.setItem(K_SESSION, JSON.stringify(S.session));
+    return S.session;
+  }
   if (S.session?.refresh_token) { try { return await refresh(S.session.refresh_token); } catch { clearAll(); } }
   if (allowAnonymous) return anonymous();
   throw new Error("Nicht angemeldet");
@@ -505,7 +526,7 @@ document.addEventListener("click", (e) => {
 $("login-form").addEventListener("submit", login);
 $("modal-close").onclick = () => $("modal").close();
 $("refresh-button").onclick = () => load(false);
-$("logout-button").onclick = () => { clearAll(); location.hash = ""; location.reload(); };
+$("logout-button").onclick = async () => { await sessionApi("logout"); clearAll(); location.hash = ""; location.reload(); };
 $("sidebar-profile-button").onclick = () => openModal("Profil", `<p><strong>${esc(S.name || "Dein Restaurant")}</strong><br>Restaurantleitung</p><p class="dk-sub">Du bist mit demselben Konto wie in haviko. Business angemeldet.</p>`, `<button class="danger" id="pf-out" type="button">Abmelden</button>`) || ($("pf-out").onclick = () => $("logout-button").click());
 window.addEventListener("popstate", () => navigate(location.hash.slice(1) || "overview", false));
 loadStored(); start();
