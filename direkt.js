@@ -126,12 +126,12 @@ const R = (name, extra = {}) => rpc(name, { p_restaurant_id: S.rid, ...extra });
 
 function friendly(error) {
   const m = String(error?.message || error);
-  if (m.includes("approval_required") && String(error?.details || "").includes("second_factor")) return "Für dieses Konto ist eine zusätzliche Bestätigung aktiv. Melde dich auf login.haviko.de an und bestätige dort mit Code, Authenticator oder in der Haviko-App.";
+  if (m.includes("approval_required") && String(error?.details || "").includes("second_factor")) return "Für dieses Konto ist eine zusätzliche Bestätigung aktiv. Melde dich auf login.haviko.de an und bestätige dort mit Code, Authenticator oder in der haviko.-App.";
   const map = {
     not_authorized: "Dafür fehlt die Berechtigung.", invalid_transition: "Der Status hat sich geändert. Bitte aktualisieren.",
     order_changed: "Die Bestellung wurde inzwischen geändert.", stripe_required: "Für Lieferung wird die Online-Zahlung (Stripe) benötigt.",
     delivery_area_required: "Bitte Standort und mindestens eine Entfernungsstufe angeben.", invalid_delivery_tiers: "Die Entfernungsstufen sind ungültig (aufsteigend, höchstens 50 km, höchstens 8 Stufen).",
-    approval_required: "Dieses Konto ist auf einem anderen Gerät angemeldet. Melde dich zuerst auf login.haviko.de an und bestätige den Wechsel in der Haviko-App.",
+    approval_required: "Dieses Konto ist auf einem anderen Gerät angemeldet. Melde dich zuerst auf login.haviko.de an und bestätige den Wechsel in der haviko.-App.",
     invalid_configuration: "Die Eingaben sind ungültig.", Access: "Dafür fehlt die Berechtigung."
   };
   for (const key of Object.keys(map)) if (m.includes(key)) return map[key];
@@ -155,7 +155,7 @@ async function login(event) {
   finally { btn.disabled = false; btn.textContent = "Anmelden"; }
 }
 
-function showAuth() { document.body.classList.remove("is-booting"); $("boot-shell").classList.add("hidden"); $("app-shell").classList.add("hidden"); $("auth-shell").classList.remove("hidden"); document.title = "Anmelden | Haviko Direkt"; }
+function showAuth() { document.body.classList.remove("is-booting"); $("boot-shell").classList.add("hidden"); $("app-shell").classList.add("hidden"); $("auth-shell").classList.remove("hidden"); document.title = "Anmelden | haviko. Direkt"; }
 
 async function start() {
   try {
@@ -185,7 +185,7 @@ async function navigate(route, push = true) {
   if (!ROUTES.some((r) => r.id === route)) route = "overview";
   S.route = route; if (push) history.pushState(null, "", "#" + route);
   $("page-title").textContent = ROUTES.find((r) => r.id === route).title;
-  document.title = `${$("page-title").textContent} | Haviko Direkt`;
+  document.title = `${$("page-title").textContent} | haviko. Direkt`;
   $("restaurant-code").textContent = S.name || "Direktbestellung";
   buildNav(); await load(true);
 }
@@ -242,7 +242,7 @@ function drawOverview() {
   const initials = (S.name || "H").split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   const todos = [];
   if (!S.cfg.enabled) todos.push(["settings", "power", "Direktbestellung ist aus", "In den Einstellungen einschalten", "orange"]);
-  if (!S.cfg.menu_published) todos.push(["menu", "menucard", "Speisekarte nicht veröffentlicht", "In Haviko Business veröffentlichen", "red"]);
+  if (!S.cfg.menu_published) todos.push(["menu", "menucard", "Speisekarte nicht veröffentlicht", "In haviko. Business veröffentlichen", "red"]);
   if (d.pending) todos.push(["orders", "bell", `${d.pending} Bestellung${d.pending === 1 ? "" : "en"} warten auf Annahme`, "Jetzt annehmen oder ablehnen", "green"]);
   const quick = [["orders", "tray", "Bestellungen"], ["menu", "menucard", "Speisekarte"], ["delivery", "bike", "Lieferung"], ["campaigns", "megaphone", "Kampagnen"], ["performance", "chart", "Auswertung"], ["settings", "gear", "Einstellungen"]];
   const important = todos.map(([r, ic, t, x, tone]) => ({ route: r, icon: ic === "power" ? "gear" : ic, title: t, text: x, tone: tone === "green" ? "green" : tone }));
@@ -335,9 +335,9 @@ async function drawMenu() {
   for (const p of data.menu) (groups[p.category || "Weitere"] ||= []).push(p);
   const visible = data.menu.length - hidden.size;
   $("view").innerHTML = `
-  <div class="dk-bar"><p class="dk-sub">${visible} von ${data.menu.length} Produkten sind für Gäste sichtbar. Preise und Produkte pflegst du in Haviko Business.</p><button class="primary" id="menu-save" type="button">Speichern</button></div>
+  <div class="dk-bar"><p class="dk-sub">${visible} von ${data.menu.length} Produkten sind für Gäste sichtbar. Preise und Produkte pflegst du in haviko. Business.</p><button class="primary" id="menu-save" type="button">Speichern</button></div>
   ${data.menu.length ? Object.entries(groups).map(([cat, items]) => `<div class="dk-card"><div class="section-heading"><div><h3>${esc(cat)}</h3></div><label class="dk-link"><input type="checkbox" data-cat="${esc(cat)}" ${items.every((p) => !hidden.has(p.id)) ? "checked" : ""}> alle</label></div>
-    <table class="data-table"><tbody>${items.map((p) => `<tr><td style="width:60px"><label class="switch"><input type="checkbox" data-product="${p.id}" data-cat="${esc(cat)}" ${hidden.has(p.id) ? "" : "checked"}><span></span></label></td><td><strong>${esc(p.name)}</strong>${p.description ? `<br><small>${esc(p.description)}</small>` : ""}</td><td style="text-align:right">${eur(p.price)}</td></tr>`).join("")}</tbody></table></div>`).join("") : `<div class="empty-state"><h2>Noch keine Speisekarte</h2><p>Veröffentliche deine Speisekarte in Haviko Business, dann erscheint sie hier.</p></div>`}`;
+    <table class="data-table"><tbody>${items.map((p) => `<tr><td style="width:60px"><label class="switch"><input type="checkbox" data-product="${p.id}" data-cat="${esc(cat)}" ${hidden.has(p.id) ? "" : "checked"}><span></span></label></td><td><strong>${esc(p.name)}</strong>${p.description ? `<br><small>${esc(p.description)}</small>` : ""}</td><td style="text-align:right">${eur(p.price)}</td></tr>`).join("")}</tbody></table></div>`).join("") : `<div class="empty-state"><h2>Noch keine Speisekarte</h2><p>Veröffentliche deine Speisekarte in haviko. Business, dann erscheint sie hier.</p></div>`}`;
   $("menu-save")?.addEventListener("click", async () => {
     const off = [...document.querySelectorAll("[data-product]")].filter((c) => !c.checked).map((c) => c.dataset.product);
     try { await R("save_direct_pickup_configuration", { p_enabled: S.cfg.enabled, p_hidden_product_ids: off, p_minimum_order_cents: S.cfg.minimum_order_cents, p_default_prep_minutes: S.cfg.default_prep_minutes }); S.cfg.hidden_product_ids = off; toast("Gespeichert", "Die Speisekarte für Gäste ist aktualisiert."); }
@@ -464,7 +464,7 @@ async function drawSettings() {
   <div class="dk-card dk-pad"><div class="dk-line"><div><h3>Stoßzeit-Bremse</h3><p class="dk-sub">Ab einer Anzahl offener Bestellungen werden Zeiten länger oder Lieferungen kurz pausiert.</p></div><label class="switch"><input type="checkbox" id="r-on" ${rush.rush_threshold ? "checked" : ""}><span></span></label></div>
     <div class="field-grid"><label class="field"><span>Ab offenen Bestellungen</span><input id="r-th" type="number" min="2" max="50" value="${rush.rush_threshold || 8}"></label><label class="field"><span>Zeiten länger um (Min.)</span><input id="r-extra" type="number" min="0" max="60" step="5" value="${rush.rush_extra_minutes ?? 10}"></label></div>
     <label class="dk-line"><span>Lieferungen kurz pausieren</span><span class="switch"><input type="checkbox" id="r-pause" ${rush.rush_pause_deliveries ? "checked" : ""}><span></span></span></label></div>
-  <div class="dk-card dk-pad"><h3>Öffnungszeiten und Restaurantprofil</h3><p class="dk-sub">Öffnungszeiten, Beschreibung und Fotos pflegst du für alle Haviko-Bereiche zentral in Haviko Business.</p><a class="secondary" href="https://business.haviko.de/">Zu Haviko Business</a></div>
+  <div class="dk-card dk-pad"><h3>Öffnungszeiten und Restaurantprofil</h3><p class="dk-sub">Öffnungszeiten, Beschreibung und Fotos pflegst du für alle haviko.-Bereiche zentral in haviko. Business.</p><a class="secondary" href="https://business.haviko.de/">Zu haviko. Business</a></div>
   <div class="dk-bar"><span></span><button class="primary" id="s-save" type="button">Alles speichern</button></div>`;
   $("s-save").onclick = async () => {
     try {
@@ -479,11 +479,11 @@ async function drawSettings() {
 function welcome() {
   let seen = false; try { seen = localStorage.getItem("haviko-direkt-welcomed"); } catch {}
   if (seen) return;
-  openModal("Willkommen bei Haviko Direkt", `
+  openModal("Willkommen bei haviko. Direkt", `
     <p class="dk-sub" style="font-size:14px">Hier verwaltest du Bestellungen, die Gäste direkt bei dir aufgeben, ohne Plattform dazwischen und ohne Provision auf deine eigenen Gäste.</p>
-    <div class="dk-card dk-pad"><h3>Haviko Business</h3><p class="dk-sub">Dein Restaurant im Alltag: Tische, Kasse, Reservierungen, Team und Schichten.</p></div>
-    <div class="dk-card dk-pad"><h3>Haviko Direkt</h3><p class="dk-sub">Dein Online-Bestellsystem: Bestellungen annehmen, Speisekarte für Gäste, Lieferung, Kampagnen und Auswertung.</p></div>
-    <p class="dk-sub">Beides läuft mit demselben Konto und denselben Daten. Änderungen siehst du sofort in der Haviko-App.</p>`,
+    <div class="dk-card dk-pad"><h3>haviko. Business</h3><p class="dk-sub">Dein Restaurant im Alltag: Tische, Kasse, Reservierungen, Team und Schichten.</p></div>
+    <div class="dk-card dk-pad"><h3>haviko. Direkt</h3><p class="dk-sub">Dein Online-Bestellsystem: Bestellungen annehmen, Speisekarte für Gäste, Lieferung, Kampagnen und Auswertung.</p></div>
+    <p class="dk-sub">Beides läuft mit demselben Konto und denselben Daten. Änderungen siehst du sofort in der haviko.-App.</p>`,
     `<button class="primary" id="wl-go" type="button">Los geht's</button>`);
   $("wl-go").onclick = () => { try { localStorage.setItem("haviko-direkt-welcomed", "1"); } catch {} $("modal").close(); };
 }
@@ -506,6 +506,6 @@ $("login-form").addEventListener("submit", login);
 $("modal-close").onclick = () => $("modal").close();
 $("refresh-button").onclick = () => load(false);
 $("logout-button").onclick = () => { clearAll(); location.hash = ""; location.reload(); };
-$("sidebar-profile-button").onclick = () => openModal("Profil", `<p><strong>${esc(S.name || "Dein Restaurant")}</strong><br>Restaurantleitung</p><p class="dk-sub">Du bist mit demselben Konto wie in Haviko Business angemeldet.</p>`, `<button class="danger" id="pf-out" type="button">Abmelden</button>`) || ($("pf-out").onclick = () => $("logout-button").click());
+$("sidebar-profile-button").onclick = () => openModal("Profil", `<p><strong>${esc(S.name || "Dein Restaurant")}</strong><br>Restaurantleitung</p><p class="dk-sub">Du bist mit demselben Konto wie in haviko. Business angemeldet.</p>`, `<button class="danger" id="pf-out" type="button">Abmelden</button>`) || ($("pf-out").onclick = () => $("logout-button").click());
 window.addEventListener("popstate", () => navigate(location.hash.slice(1) || "overview", false));
 loadStored(); start();
