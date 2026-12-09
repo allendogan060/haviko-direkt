@@ -1,3 +1,6 @@
+// Illustrationen für Leerzustände (haviko.-Satz), lädt von der eigenen Adresse (CSP script-src 'self').
+import { illustration } from "./illustrations.js?v=1";
+
 const BZ_ICONS = {
   puzzle: '<path d="M10 4a2 2 0 114 0v1h3a1 1 0 011 1v3h1a2 2 0 110 4h-1v3a1 1 0 01-1 1h-3v-1a2 2 0 10-4 0v1H7a1 1 0 01-1-1v-3H5a2 2 0 110-4h1V6a1 1 0 011-1h3z"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
@@ -224,7 +227,7 @@ async function load(showSpinner) {
     ({ overview: drawOverview, orders: drawOrders, menu: drawMenu, delivery: drawDelivery, campaigns: drawCampaigns, performance: drawPerformance, settings: drawSettings })[route]();
     $("sync-state").querySelector("span").textContent = "Aktuell"; buildNav();
   } catch (e) {
-    $("view").innerHTML = `<div class="empty-state"><h2>Konnte nicht geladen werden</h2><p>${esc(friendly(e))}</p><button class="primary" id="retry" type="button">Erneut versuchen</button></div>`;
+    $("view").innerHTML = `<div class="empty-state">${illustration("error", { size: 150 })}<h2>Konnte nicht geladen werden</h2><p>${esc(friendly(e))}</p><button class="primary" id="retry" type="button">Erneut versuchen</button></div>`;
     $("retry")?.addEventListener("click", () => load(true));
   }
 }
@@ -307,7 +310,7 @@ function drawOverview() {
 const STATUS = { pending: ["Neu", "orange"], accepted: ["In Zubereitung", "blue"], preparing: ["In Zubereitung", "blue"], ready: ["Fertig", "green"], completed: ["Abgeschlossen", ""], rejected: ["Abgelehnt", "red"], cancelled: ["Storniert", "red"], awaiting_payment: ["Wartet auf Zahlung", ""] };
 const shortID = (id) => "#" + String(id).slice(0, 4).toUpperCase();
 function ordersTable(list, compact = false) {
-  if (!list.length) return `<div class="empty-state small"><p>Keine Bestellungen.</p></div>`;
+  if (!list.length) return `<div class="empty-state small">${illustration("empty-orders", { size: 120 })}<p>Keine Bestellungen.</p></div>`;
   return `<div class="dk-card"><table class="data-table"><thead><tr><th>Nr.</th><th>Zeit</th><th>Gast</th><th>Art</th><th>Betrag</th><th>Zahlung</th><th>Status</th>${compact ? "" : "<th></th>"}</tr></thead><tbody>${list.map((o) => {
     const [label, tone] = STATUS[o.status] || [o.status, ""];
     return `<tr class="dk-row" data-order="${o.id}"><td><strong>${shortID(o.id)}</strong></td><td>${hm(o.created_at)}</td><td>${esc(o.customer_name)}</td><td>${o.fulfillment === "delivery" ? "Lieferung" : "Abholung"}</td><td>${eur(o.amount)}</td><td><span class="badge ${o.payment_status === "paid" ? "green" : ""}">${o.payment_status === "paid" ? "Online bezahlt" : "Vor Ort"}</span></td><td><span class="badge ${tone}">${label}</span></td>${compact ? "" : `<td>${rowActions(o)}</td>`}</tr>`;
@@ -358,7 +361,7 @@ async function drawMenu() {
   $("view").innerHTML = `
   <div class="dk-bar"><p class="dk-sub">${visible} von ${data.menu.length} Produkten sind für Gäste sichtbar. Preise und Produkte pflegst du in haviko. Business.</p><button class="primary" id="menu-save" type="button">Speichern</button></div>
   ${data.menu.length ? Object.entries(groups).map(([cat, items]) => `<div class="dk-card"><div class="section-heading"><div><h3>${esc(cat)}</h3></div><label class="dk-link"><input type="checkbox" data-cat="${esc(cat)}" ${items.every((p) => !hidden.has(p.id)) ? "checked" : ""}> alle</label></div>
-    <table class="data-table"><tbody>${items.map((p) => `<tr><td style="width:60px"><label class="switch"><input type="checkbox" data-product="${p.id}" data-cat="${esc(cat)}" ${hidden.has(p.id) ? "" : "checked"}><span></span></label></td><td><strong>${esc(p.name)}</strong>${p.description ? `<br><small>${esc(p.description)}</small>` : ""}</td><td style="text-align:right">${eur(p.price)}</td></tr>`).join("")}</tbody></table></div>`).join("") : `<div class="empty-state"><h2>Noch keine Speisekarte</h2><p>Veröffentliche deine Speisekarte in haviko. Business, dann erscheint sie hier.</p></div>`}`;
+    <table class="data-table"><tbody>${items.map((p) => `<tr><td style="width:60px"><label class="switch"><input type="checkbox" data-product="${p.id}" data-cat="${esc(cat)}" ${hidden.has(p.id) ? "" : "checked"}><span></span></label></td><td><strong>${esc(p.name)}</strong>${p.description ? `<br><small>${esc(p.description)}</small>` : ""}</td><td style="text-align:right">${eur(p.price)}</td></tr>`).join("")}</tbody></table></div>`).join("") : `<div class="empty-state">${illustration("empty-orders", { size: 150 })}<h2>Noch keine Speisekarte</h2><p>Veröffentliche deine Speisekarte in haviko. Business, dann erscheint sie hier.</p></div>`}`;
   $("menu-save")?.addEventListener("click", async () => {
     const off = [...document.querySelectorAll("[data-product]")].filter((c) => !c.checked).map((c) => c.dataset.product);
     try { await R("save_direct_pickup_configuration", { p_enabled: S.cfg.enabled, p_hidden_product_ids: off, p_minimum_order_cents: S.cfg.minimum_order_cents, p_default_prep_minutes: S.cfg.default_prep_minutes }); S.cfg.hidden_product_ids = off; toast("Gespeichert", "Die Speisekarte für Gäste ist aktualisiert."); }
@@ -418,7 +421,7 @@ async function drawCampaigns() {
       ${adCount ? `<div class="dk-card"><table class="data-table"><thead><tr><th>Datum</th><th>Art</th><th>Betrag</th><th>Provision</th></tr></thead><tbody>${ads.orders.slice(0, 20).map((o) => `<tr><td>${new Date(o.created_at).toLocaleString("de-DE")}</td><td>${o.fulfillment === "delivery" ? "Lieferung" : "Abholung"}</td><td>${eur(o.amount)}</td><td>${eur(o.commission)}</td></tr>`).join("")}</tbody></table></div>` : ""}`,
     discount: `<div class="dk-card dk-pad"><div class="dk-line"><div><h3>Allgemeiner Rabatt</h3><p class="dk-sub">Ein Prozentrabatt auf alle Direktbestellungen. Gäste sehen ihn im Gastportal am Restaurant.</p></div><label class="switch"><input type="checkbox" id="di-on" ${promo.discount_enabled ? "checked" : ""}><span></span></label></div>
       <label class="field"><span>Rabatt: <b id="di-p">${promo.discount_percent}</b> %</span><input id="di-percent" type="range" min="1" max="90" value="${promo.discount_percent}"></label><button class="primary" id="promo-save" type="button">Speichern</button></div>`,
-    coupons: `<div class="dk-bar"><p class="dk-sub">Gutscheincodes, die Gäste an der Kasse eingeben.</p><button class="primary" id="cp-new" type="button">Neuer Gutschein</button></div>${coupons.length ? `<div class="dk-card"><table class="data-table"><thead><tr><th>Code</th><th>Wert</th><th>Gültig bis</th><th>Einlösungen</th><th>Status</th><th></th></tr></thead><tbody>${coupons.map((c) => `<tr><td><strong>${esc(c.code)}</strong></td><td>${c.kind === "percent" ? c.value + " %" : eur(c.value)}</td><td>${c.valid_until ? new Date(c.valid_until).toLocaleDateString("de-DE") : "unbegrenzt"}</td><td>${c.uses}${c.max_uses ? " / " + c.max_uses : ""}</td><td><span class="badge ${c.is_active ? "green" : ""}">${c.is_active ? "Aktiv" : "Aus"}</span></td><td><button class="secondary dk-sm" data-cp="${c.id}" type="button">Bearbeiten</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty-state small"><p>Noch keine Gutscheine.</p></div>`}`
+    coupons: `<div class="dk-bar"><p class="dk-sub">Gutscheincodes, die Gäste an der Kasse eingeben.</p><button class="primary" id="cp-new" type="button">Neuer Gutschein</button></div>${coupons.length ? `<div class="dk-card"><table class="data-table"><thead><tr><th>Code</th><th>Wert</th><th>Gültig bis</th><th>Einlösungen</th><th>Status</th><th></th></tr></thead><tbody>${coupons.map((c) => `<tr><td><strong>${esc(c.code)}</strong></td><td>${c.kind === "percent" ? c.value + " %" : eur(c.value)}</td><td>${c.valid_until ? new Date(c.valid_until).toLocaleDateString("de-DE") : "unbegrenzt"}</td><td>${c.uses}${c.max_uses ? " / " + c.max_uses : ""}</td><td><span class="badge ${c.is_active ? "green" : ""}">${c.is_active ? "Aktiv" : "Aus"}</span></td><td><button class="secondary dk-sm" data-cp="${c.id}" type="button">Bearbeiten</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty-state small">${illustration("empty-generic", { size: 120 })}<p>Noch keine Gutscheine.</p></div>`}`
   }[S.tab];
   $("view").innerHTML = `<div class="dk-bar"><div class="segmented">${tabs.map(([k, l]) => `<button class="${S.tab === k ? "selected" : ""}" data-tab="${k}" type="button">${l}</button>`).join("")}</div></div>${body}`;
   $("ad-radius")?.addEventListener("input", (e) => { $("ad-r").textContent = e.target.value; });
@@ -466,7 +469,7 @@ function drawPerformance() {
   <div class="dk-grid2">
     <div class="dk-card dk-pad"><h3>Bestellungen nach Uhrzeit</h3><div class="dk-bars">${shown.map(([h, v]) => `<div title="${v} Bestellungen"><i style="height:${(v / hmax) * 100}%"></i><span>${h}</span></div>`).join("")}</div></div>
     <div class="dk-card dk-pad"><h3>Abholung und Lieferung</h3><div class="dk-split"><i style="width:${real.length ? (pick / real.length) * 100 : 50}%"></i></div><div class="dk-legend"><span>Abholung ${pick}</span><span>Lieferung ${del}</span></div>
-      <h3 style="margin-top:22px">Beliebteste Produkte</h3>${best.length ? best.map(([n, q]) => `<div class="dk-hbar"><span>${esc(n)}</span><div><i style="width:${(q / bmax) * 100}%"></i></div><b>${q}</b></div>`).join("") : `<p class="dk-sub">Noch keine Daten.</p>`}</div>
+      <h3 style="margin-top:22px">Beliebteste Produkte</h3>${best.length ? best.map(([n, q]) => `<div class="dk-hbar"><span>${esc(n)}</span><div><i style="width:${(q / bmax) * 100}%"></i></div><b>${q}</b></div>`).join("") : `<div class="empty-state small">${illustration("empty-stats", { size: 110 })}<p>Noch keine Daten.</p></div>`}</div>
   </div>
   <p class="dk-sub">Auswertung der letzten 100 Bestellungen. Der Tagesumsatz stammt aus dem aktuellen Kalendertag.</p>`;
   countUp();
